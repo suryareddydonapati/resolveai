@@ -1,0 +1,15 @@
+name: resolveai
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - sqlite>=3.38
+  - pip
+  - pip:
+      - fastapi==0.168.1
+      - httpx==0.29.0
+      - langgraph==1.3.3
+      - pydantic==2.14.4
+      - pytest==9.2.0
+      - streamlit==1.68.0
+      - uvicorn==0.57.0
