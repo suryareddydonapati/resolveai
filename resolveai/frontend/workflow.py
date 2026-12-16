@@ -4,6 +4,7 @@ from resolveai.agent.graph import MAX_MESSAGE
 from resolveai.agent.session import Conversations, InterruptedTurn, SessionDenied
 from resolveai.agent.state import SessionIdentity
 from resolveai.customers.identity import demo_customers
+from resolveai.frontend.knowledge import show_evidence
 
 
 def choose_identity(service: Conversations):
@@ -71,10 +72,14 @@ def render(section, service, actor):
 
 
 def chat(service, actor, code, state, pending):
-    st.caption("Deterministic order support. Try “List my orders” or “Status of R-1001”.")
+    st.caption("Deterministic order and policy support. Try “Status of R-1001” or “What is the warranty policy?”")
     for message in state.get("messages", []):
         with st.chat_message(message["role"]):
             st.text(message["content"])
+    show_evidence(state)
+    if state.get("executed_nodes"):
+        with st.expander("Latest workflow path"):
+            show_path(state)
     if pending:
         st.warning("The previous turn was interrupted. Reset the conversation to continue.")
         return
@@ -109,13 +114,17 @@ def inspector(state, pending):
     cols[1].metric("Execution", "interrupted" if pending else state.get("status", "queued"))
     latency = state.get("latency_ms")
     cols[2].metric("Node latency", f"{latency:.3f} ms" if latency is not None else "Pending")
-    st.text(" → ".join(state.get("executed_nodes", [])))
-    st.subheader("Conditional routing")
-    for edge in state.get("routes", []):
-        st.text(f"{edge['from']} → {edge['to']}")
+    show_path(state)
     st.subheader("Tool input and output")
     st.json({"input": redact(state.get("tool_request", {})), "output": redact(state.get("tool_result", {}))})
     for error in state.get("errors", []):
         st.warning(error.replace("_", " "))
+    show_evidence(state)
     st.subheader("Final response")
     st.text(state.get("final_response", ""))
+
+
+def show_path(state):
+    st.text(" → ".join(state.get("executed_nodes", [])))
+    for edge in state.get("routes", []):
+        st.text(f"{edge['from']} → {edge['to']}")

@@ -17,6 +17,7 @@ from resolveai.agent.state import SessionIdentity
 from resolveai.audit.events import for_thread
 from resolveai.config import settings
 from resolveai.customers.identity import exists
+from resolveai.knowledge.index import Knowledge
 
 
 class SessionDenied(ValueError):
@@ -28,8 +29,10 @@ class InterruptedTurn(RuntimeError):
 
 
 class Conversations:
-    def __init__(self, database: Path = settings.database, runtime: Path | None = None):
+    def __init__(self, database: Path = settings.database, runtime: Path | None = None,
+                 knowledge: Knowledge | None = None):
         self.database = database
+        self.knowledge = knowledge if knowledge is not None else Knowledge()
         self.runtime = runtime if runtime is not None else database.parent / "workflow-v2"
 
     def private_file(self, name):
@@ -101,7 +104,7 @@ class Conversations:
         with self.storage() as db:
             thread, conversation = self.binding(db, actor, code)
             with closing(sqlite3.connect(self.private_file("checkpoints.sqlite3"), check_same_thread=False)) as cp:
-                graph = build_graph(self.database, actor, db, SqliteSaver(cp))
+                graph = build_graph(self.database, actor, db, SqliteSaver(cp), self.knowledge)
                 config = {"configurable": {"thread_id": thread}, "recursion_limit": RECURSION_LIMIT}
                 with tracing_context(enabled=False):
                     yield graph, config, conversation

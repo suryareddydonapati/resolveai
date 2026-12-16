@@ -1,22 +1,31 @@
-# ResolveAI v0.2.0
+# ResolveAI v0.3.0
 
-ResolveAI is a local, deterministic LangGraph workflow for synthetic e-commerce order support. One graph classifies requests using rules, reads customer-scoped SQLite records, and composes fixed responses.
+ResolveAI is a local synthetic e-commerce support demo. One deterministic LangGraph workflow reads customer-scoped orders, retrieves policy passages with local MiniLM embeddings, validates citations, and composes extractive answers.
 
 ## Launch
 
-From the project root, use the existing Conda environment. On a fresh machine, create it with `conda env create -f environment.yml`. For an existing v0.1 environment, run `conda env update -f environment.yml` once to add the SQLite checkpointer.
+Use the existing Conda environment or create it from `environment.yml`. Existing v0.2 environments can run `conda env update -f environment.yml` once to add the retrieval dependencies.
 
 ```sh
 conda activate resolveai
 python -m resolveai.db
+python -m resolveai.knowledge build
 python -m streamlit run resolveai/frontend/app.py --server.port 8501
 ```
 
-Open [Streamlit on loopback](http://127.0.0.1:8501). In Customer Support Chat, select Mira Sen, start a conversation and try `Status R-1001`, then `What items are in it?`. Try `Status R-1002` to see the generic unavailable response. The synthetic identity selector is for demonstration only and provides no production authentication.
+The local checkout already has the verified embedding files in `runtime/models/all-MiniLM-L6-v2`. On another checkout, import a matching cached copy before building the index. Use the archive of cached files you trust, or the existing adjacent RAG Inspector cache if available.
 
-The Agent Workflow Inspector shows the latest turn's node sequence, routing decisions, redacted tool inputs and results, elapsed workflow time, validation codes, and final response. Audit Logs lists up to 100 redacted events for the active conversation. Order Management uses the same customer scope.
+```sh
+python -m resolveai.knowledge import-model --source "../RAG INSPECTOR/models/all-MiniLM-L6-v2"
+python -m resolveai.knowledge verify-model --device cpu
+python -m resolveai.knowledge verify-model --device mps
+```
 
-Save the private resume code from the sidebar if you want to resume after a server or browser restart. Select the same demo customer and enter the saved code. Reset opens a fresh conversation and revokes the old code. Runtime checkpoints, including synthetic chat text, stay in the Git-ignored runtime directory. Use synthetic data only.
+The import verifies all files before copying and checks the staged copy against the recorded hashes. Each inference process also verifies the model before its first load. The runtime loads only local safetensors and configuration. Use `--device cpu` to build on a host without Apple Metal, or rely on automatic CPU selection and fallback. If the corpus changes or the index is missing, run the build command again. An incomplete build leaves the previous generation in place. `RESOLVEAI_POLICY_TOP_K` controls chat retrieval depth from 1 to 8 and defaults to 3. Knowledge Base search has a separate slider.
+
+Open [Streamlit on loopback](http://127.0.0.1:8501). In Customer Support Chat, choose Mira Sen and start a conversation. Try `Can I return R-1001?` and `Does warranty cover liquid damage?`. Open Knowledge Base to browse versioned policies or search passages, Agent Workflow Inspector for the node trace and evidence, and Audit Logs for the conversation's events. Policies are fictional and the demo identity selector provides no production authentication.
+
+Use the sidebar’s private resume code to reopen a conversation with the same demo customer after a restart. Reset opens a fresh conversation and revokes its old code. Runtime files stay in the ignored runtime directory.
 
 The separate health API can run in another activated terminal.
 
@@ -24,17 +33,17 @@ The separate health API can run in another activated terminal.
 python -m uvicorn resolveai.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Use [health](http://127.0.0.1:8000/health) and [database readiness](http://127.0.0.1:8000/ready). Readiness checks the business database. Stop each server with Ctrl+C.
+Use [health](http://127.0.0.1:8000/health) and [database readiness](http://127.0.0.1:8000/ready). Readiness checks the business database. Streamlit policy retrieval reports unavailable or stale indexes separately.
 
 ## Verify
 
 ```sh
-conda activate resolveai
 python -m pip check
 python -m pytest -q
 python -m resolveai.evaluation
+python -m resolveai.evaluation.policies --device cpu --top-k 3
 ```
 
-See the [architecture](PROJECT_ARCHITECTURE.md), [verified scenarios and handoff](SESSION_HANDOFF.md), and [changelog](CHANGELOG.md).
+See the [architecture](PROJECT_ARCHITECTURE.md), [scenario results and handoff](SESSION_HANDOFF.md), and [changelog](CHANGELOG.md).
 
 AI-assisted implementation, tests, and documentation by OpenAI Codex from the project owner's specifications.

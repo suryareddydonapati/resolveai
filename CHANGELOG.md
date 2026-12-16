@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0 · 2026-12-16
+
+- Added an eight-topic versioned synthetic policy corpus.
+- Added verified local MiniLM inference and persistent, rebuildable Chroma indexing.
+- Extended the existing LangGraph workflow with retrieval, canonical evidence verification and extractive responses.
+- Enabled Knowledge Base browse and search, policy traces and citations in Streamlit, and evidence metadata in audit events.
+- Added 42 labelled policy and order-policy scenarios and verified v0.2 checkpoint recovery.
+
 ## v0.2.0 · 2026-12-16
 
 - Added one deterministic LangGraph workflow for customer-scoped order reads.

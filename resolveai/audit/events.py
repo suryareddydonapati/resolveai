@@ -11,6 +11,9 @@ def record(db: sqlite3.Connection, state: dict):
         "routes": state["routes"],
         "errors": state["errors"],
         "latency_ms": state["latency_ms"],
+        "evidence_status": state.get("evidence_status", "not_requested"),
+        "retrieval_ms": state.get("retrieval_ms"),
+        "citations": [f"{item['id']}@{item['version']}" for item in state.get("policy_evidence", [])],
     }
     with db:
         db.execute(

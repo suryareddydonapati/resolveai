@@ -4,6 +4,7 @@ import streamlit as st
 
 from resolveai.agent.session import Conversations
 from resolveai.db.store import inventory, reader
+from resolveai.frontend.knowledge import policy_page
 from resolveai.frontend.workflow import choose_identity, render
 from resolveai.tools.order_read import owned_order, owned_orders
 
@@ -11,7 +12,7 @@ SECTIONS = {
     "Overview": "",
     "Customer Support Chat": "",
     "Agent Workflow Inspector": "",
-    "Knowledge Base": "Policy ingestion and retrieval",
+    "Knowledge Base": "",
     "Order Management": "",
     "Support Tickets": "Ticket inspection and triage",
     "Human Approval Center": "Review and validation of proposed actions",
@@ -79,9 +80,9 @@ def help_center():
 
 st.set_page_config(page_title="ResolveAI · Local demo", layout="wide")
 st.sidebar.title("ResolveAI")
-st.sidebar.caption("V0.2.0  /  LOCAL DEMO")
+st.sidebar.caption("V0.3.0  /  LOCAL DEMO")
 section = st.sidebar.radio("Workspace", list(SECTIONS),
-                           format_func=lambda s: f"{s} · Planned" if SECTIONS[s] else s)
+                           format_func=lambda s: f"{s} · Planned" if SECTIONS[s] else s, key="workspace_section")
 st.caption("SYNTHETIC DATA   /   READ ONLY")
 st.title(section)
 if SECTIONS[section]:
@@ -90,7 +91,9 @@ elif section == "Help Center":
     help_center()
 else:
     try:
-        if section == "Overview":
+        if section == "Knowledge Base":
+            policy_page()
+        elif section == "Overview":
             overview()
         else:
             service = Conversations()

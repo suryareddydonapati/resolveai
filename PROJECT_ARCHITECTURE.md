@@ -1,6 +1,6 @@
-# ResolveAI v0.2 architecture
+# ResolveAI v0.3 architecture
 
-## Deterministic graph
+## Deterministic LangGraph
 
 ```mermaid
 flowchart LR
@@ -8,27 +8,40 @@ flowchart LR
     authorize -->|valid| classify
     authorize -->|invalid message| clarify
     authorize -->|identity or database failure| compose
-    classify -->|supported| extract
+    classify -->|order or combined query| extract
+    classify -->|general policy| retrieve_policy
+    classify -->|topic required| clarify
     classify -->|unsupported| unsupported
-    extract -->|valid request| lookup
+    extract -->|valid order reference| lookup
     extract -->|missing, malformed or ambiguous| clarify
-    lookup --> compose
+    lookup -->|authorized combined query| retrieve_policy
+    lookup -->|order only or unavailable| compose
+    retrieve_policy --> validate_policy --> compose
     clarify --> compose
     unsupported --> compose
     compose --> audit --> END
 ```
 
-`resolveai/agent/graph.py` compiles one LangGraph StateGraph with nine explicit nodes and three conditional edges. The longest path executes seven nodes. LangGraph also enforces a recursion limit of 16 for each turn. The application stores up to 1,001 incoming characters per turn and rejects messages beyond the 1,000-character limit. The typed state carries conversation, thread and turn IDs, validated customer ID, additive messages, intent, validated order IDs, tool data, validation codes, execution status, trace and final response. A pending intent can carry across clarification. An explicit reference like “it” can reuse the last successful order lookup within that conversation.
+One StateGraph with typed state and eleven explicit nodes handles order and policy requests. The longest path executes nine nodes. LangGraph applies a recursion limit of 16. A pending intent can carry across an order clarification, and an explicit order reference can reuse the last successful lookup. The application supplies the synthetic session identity independently of chat text. Order and line-item SQL includes the customer predicate, and foreign and nonexistent orders produce the same result. Combined requests run retrieval only after a successful scoped order lookup.
 
-The application selects a synthetic customer independently of chat text. Authorization checks the customer's existence in SQLite. Tools bind customer and order IDs in SQL, and line-item reads repeat the ownership predicate. Foreign and nonexistent orders use the same result and response. Delivery reports seeded fulfillment status. Carrier tracking and estimated dates are unavailable in schema version 1. Item totals are integer paise and represent item value only.
+The graph uses deterministic topic rules to identify informational requests and distinguish them from action requests. The embedding model ranks policy passages. The composition node quotes verified text and combines it with stored order facts. It leaves eligibility decisions and escalation to human support. Delivery details are limited to the seeded order status.
 
-## Persistence and observability
+## Policy corpus and index
 
-- `runtime/resolveai.sqlite3` is the existing, versioned business database. Its seed and schema are unchanged. The workflow opens it read-only.
-- `runtime/workflow-v2/checkpoints.sqlite3` stores LangGraph checkpoints through `SqliteSaver` with synchronous durability. Each conversation has distinct server-generated thread and conversation IDs. Reset is required for a turn interrupted before END.
-- `runtime/workflow-v2/sessions.sqlite3` stores the customer binding and SHA-256 digest of a random 256-bit resume code. The application verifies this binding before checkpoint reads, writes, reset or audit reads. Reset atomically replaces the binding and revokes the former code. Old checkpoint and audit rows remain on disk.
-- A local file lock serializes workflow operations across threads and processes. This suits a single-machine demo. Checkpoint and audit commits span separate SQLite files, so a crash can leave an incomplete turn or a trace that includes an audit write but lacks the final checkpoint.
-- The inspector displays the last turn and redacts order IDs, SKUs and product labels in tool data. Its separate final-response text is visible only within the active conversation. The audit node writes real events to a separate runtime table with status, intent, executed nodes, routes, validation codes, and timing through response composition. Audit rows omit chat text, order and customer identifiers, tool payloads, and resume codes. An audit write failure surfaces as a validation code in the inspector.
-- The synthetic selector provides no production authentication. Resume-code protection applies at the application's service boundary. A local user with filesystem access can inspect the SQLite files. Use loopback and synthetic records.
+`resolveai/knowledge/corpus/policies.json` contains eight fictional topics with explicit eligibility, exceptions, stable identifiers, revisions and effective dates. The latest effective revision within a topic is eligible. Multiple revisions sharing the latest effective date surface as conflicting evidence. Version and source references identify an exact corpus entry.
 
-The workflow uses no model or retrieval. Approval, refund, cancellation, sensitive action execution and production authentication remain outside this release.
+The approved cache manifest pins SHA-256 for ten model files. Sentence Transformers loads them offline with safetensors and remote code disabled. The encoder verifies that its normalized vectors are finite and 384-dimensional. It selects MPS when available and falls back to CPU in automatic mode on supported runtime failures.
+
+The Chroma collection stores passage text, metadata and embeddings and uses cosine distance. The reported score is cosine similarity, calculated as one minus distance. Top-K ranks candidate passages. The evidence node requires a topical, active canonical match and compares the retrieved passage, identifier, version, source and effective date to the corpus. A missing topic or conflicting record yields a fallback with human support guidance. Candidate text remains data and cannot change identity, permissions, graph edges or tools.
+
+An index fingerprint covers corpus contents, active keys, model manifest and index format. Retrieval checks the active generation and expected keys. A rebuild writes a new generation, verifies its keys and atomically publishes a pointer. Old generations remain on disk. Rebuild when the corpus or applicable revisions change. The embedded store is intended for the localhost application.
+
+## State, privacy and audit
+
+- `runtime/resolveai.sqlite3` remains the schema-v1 read-only business database for the workflow.
+- `runtime/workflow-v2/checkpoints.sqlite3` uses the existing LangGraph SQLite checkpointer. Synchronous durability, customer bindings, distinct conversation IDs and hashed resume codes remain in place. Reset revokes the binding and retains historical rows locally.
+- `runtime/workflow-v2/sessions.sqlite3` retains runtime sessions and existing audit events. New events add evidence status, citation IDs with versions, and retrieval latency. The audit omits chat text, orders, customer identifiers, and retrieved passages.
+- Chroma stores policy data only. Policy queries run locally, with recognized order identifiers removed before embedding. Original synthetic chat text and retrieved candidates may appear in the conversation checkpoint. The inspector only renders passages whose citations passed validation.
+- Checkpoint and audit commits span separate SQLite files. A process failure may leave an interrupted turn, which requires reset. Filesystem access can bypass demo session protections.
+
+The demo ships with extractive policy responses and read-only tools. Production authentication, LLM-based decisions, approval execution and business mutations are outside this checkpoint.

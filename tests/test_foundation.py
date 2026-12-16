@@ -79,7 +79,7 @@ def test_refuse_invalid_store(db, query):
 def test_api(tmp_path):
     path = tmp_path / "absent.db"
     with TestClient(create_app(path)) as client:
-        assert client.get("/health").json() == {"status": "ok", "version": "0.2.0"}
+        assert client.get("/health").json() == {"status": "ok", "version": "0.3.0"}
         assert client.get("/ready").status_code == 503
         assert not path.exists()
         initialize(path)
@@ -125,24 +125,24 @@ def test_streamlit(db, monkeypatch):
     monkeypatch.setattr(store, "reader", lambda path=db: reader(path))
     ui = AppTest.from_file("../resolveai/frontend/app.py", default_timeout=20).run()
     assert not ui.exception and ui.metric[1].value == "6"
-    assert len(ui.radio[0].options) == 10
-    ui.radio[0].set_value("Order Management").run()
+    assert len(ui.radio(key="workspace_section").options) == 10
+    ui.radio(key="workspace_section").set_value("Order Management").run()
     assert ui.selectbox(key="inspect_order").options == ["R-1004", "R-1001"]
     ui.selectbox(key="demo_customer_picker").select("C04").run()
     ui.selectbox(key="order_status_filter").select("processing").run()
     assert ui.selectbox(key="inspect_order").options == ["R-1005"]
     assert not ui.exception and ui.metric[0].value == "₹2,497.00"
-    ui.radio[0].set_value("Help Center").run()
+    ui.radio(key="workspace_section").set_value("Help Center").run()
     assert not ui.exception and ui.code
-    ui.radio[0].set_value("Knowledge Base").run()
-    assert not ui.exception and "Planned" in ui.info[0].value
-    ui.radio[0].set_value("Customer Support Chat").run()
+    ui.radio(key="workspace_section").set_value("Knowledge Base").run()
+    assert not ui.exception and any("Warranty conditions" in exp.label for exp in ui.expander)
+    ui.radio(key="workspace_section").set_value("Customer Support Chat").run()
     next(button for button in ui.button if button.label == "Start conversation").click().run()
     ui.chat_input[0].set_value("Status R-1005").run()
     assert not ui.exception and ui.chat_message[1].text[0].value == "R-1005 is processing."
-    ui.radio[0].set_value("Agent Workflow Inspector").run()
+    ui.radio(key="workspace_section").set_value("Agent Workflow Inspector").run()
     assert not ui.exception and "lookup" in ui.text[0].value and "[redacted]" in ui.json[0].value
-    ui.radio[0].set_value("Audit Logs").run()
+    ui.radio(key="workspace_section").set_value("Audit Logs").run()
     assert not ui.exception and '"status": "completed"' in ui.json[0].value
     ui.selectbox(key="demo_customer_picker").select("C01").run()
     assert not ui.exception and not ui.json

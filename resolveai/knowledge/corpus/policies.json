@@ -1,0 +1,54 @@
+{
+  "corpus_version": "1.0.0",
+  "label": "Fictional ResolveAI demo business rules",
+  "policies": [
+    {
+      "id": "SYN-RET-01", "topic": "returns", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Returns and refunds",
+      "eligibility": "Request a return within 30 calendar days after delivery. The item must be unused and include its original accessories. After inspection accepts the return, a refund is normally sent to the original payment method within 7 business days.",
+      "exceptions": "Final-sale and personalized goods are excluded from change-of-mind returns. Damaged-on-arrival reports use the damage policy. Refund execution requires staff review."
+    },
+    {
+      "id": "SYN-CAN-01", "topic": "cancellations", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Order cancellations",
+      "eligibility": "Staff can review a cancellation while an order is processing and has not been handed to a carrier.",
+      "exceptions": "Shipped or delivered orders cannot be cancelled. A return may be considered after delivery. Processing status alone does not confirm that the warehouse can stop dispatch."
+    },
+    {
+      "id": "SYN-DMG-01", "topic": "damage", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Damaged products",
+      "eligibility": "Report an item that arrived broken, cracked or damaged within 48 hours after delivery. Keep the packaging and provide photos of the item and shipping label for staff review.",
+      "exceptions": "Late reports or unavailable photos require escalation for manual review. Damage caused after delivery by use or an accident is excluded."
+    },
+    {
+      "id": "SYN-DEL-01", "topic": "delivery", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Late or missing deliveries",
+      "eligibility": "If a parcel is marked delivered but is missing, check the delivery location and notify support within 48 hours. If it is late, request a carrier investigation once the promised date has passed by two business days.",
+      "exceptions": "A carrier investigation does not guarantee a refund or replacement. Staff review is required when the promised date is unavailable."
+    },
+    {
+      "id": "SYN-REP-01", "topic": "replacement", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Replacement eligibility",
+      "eligibility": "Staff may offer a like-for-like replacement when a wrong, damaged or defective item is verified and an identical item is in stock.",
+      "exceptions": "A different model or an out-of-stock item requires manual review. Cosmetic preference and change of mind are excluded from replacements."
+    },
+    {
+      "id": "SYN-WAR-01", "topic": "warranty", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Warranty conditions",
+      "eligibility": "Covered electronics have a 12-month warranty from delivery for verified manufacturing defects. Proof of purchase is required.",
+      "exceptions": "Normal wear, liquid damage, misuse and unauthorized repairs are excluded. Staff must confirm product coverage before offering a remedy."
+    },
+    {
+      "id": "SYN-PAY-01", "topic": "payment", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Payment-related support",
+      "eligibility": "For a duplicate posted charge or a failed checkout followed by a posted debit, contact billing support with the order reference, charge date and amount.",
+      "exceptions": "Pending authorizations may take 5 business days to clear. Never submit a full card number, PIN or verification code in chat. Staff review is required for posted or disputed charges."
+    },
+    {
+      "id": "SYN-ESC-01", "topic": "escalation", "version": "1.0.0", "effective": "2026-01-01",
+      "title": "Human escalation",
+      "eligibility": "Ask human support to review missing or conflicting evidence, cases outside policy windows, billing disputes and requests that require an exception.",
+      "exceptions": "Escalation guidance does not create a ticket or imply approval. Staff must verify evidence and independently authorize sensitive actions."
+    }
+  ]
+}

@@ -96,6 +96,7 @@ def test_scope_and_audit_redaction(service):
         {"from": "authorize", "to": "classify"},
         {"from": "classify", "to": "extract"},
         {"from": "extract", "to": "lookup"},
+        {"from": "lookup", "to": "compose"},
     ]
     events = service.events(MIRA, code)
     assert len(events) == 3 and events[0]["nodes"] == absent["executed_nodes"]

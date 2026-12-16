@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Versioned synthetic policy corpus and local retrieval."""

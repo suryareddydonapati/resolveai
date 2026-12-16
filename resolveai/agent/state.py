@@ -2,7 +2,7 @@ import operator
 from dataclasses import dataclass
 from typing import Annotated, Literal, NotRequired, TypedDict
 
-Intent = Literal["list", "status", "items", "total", "delivery", "details", "unsupported"]
+Intent = Literal["list", "status", "items", "total", "delivery", "details", "policy", "order_policy", "unsupported"]
 Status = Literal["running", "completed", "clarification", "unsupported", "unavailable", "error"]
 
 
@@ -23,6 +23,14 @@ class AgentState(TypedDict):
     order_ids: NotRequired[list[str]]
     tool_request: NotRequired[dict]
     tool_result: NotRequired[dict]
+    policy_topics: NotRequired[list[str]]
+    pending_policy_query: NotRequired[str | None]
+    policy_query: NotRequired[str]
+    policy_candidates: NotRequired[list[dict]]
+    policy_evidence: NotRequired[list[dict]]
+    evidence_status: NotRequired[str]
+    retrieval_ms: NotRequired[float | None]
+    embedding_device: NotRequired[str | None]
     errors: NotRequired[list[str]]
     status: NotRequired[Status]
     final_response: NotRequired[str]
