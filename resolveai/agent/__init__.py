@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Deterministic order workflow and persistent conversations."""

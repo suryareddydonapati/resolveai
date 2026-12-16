@@ -1,0 +1,121 @@
+import streamlit as st
+
+from resolveai.agent.graph import MAX_MESSAGE
+from resolveai.agent.session import Conversations, InterruptedTurn, SessionDenied
+from resolveai.agent.state import SessionIdentity
+from resolveai.customers.identity import demo_customers
+
+
+def choose_identity(service: Conversations):
+    customers = demo_customers(service.database)
+    st.sidebar.caption("Synthetic identity selector for demonstration only. It does not authenticate users.")
+    if not customers:
+        st.info("No synthetic customers are available.")
+        st.stop()
+    previous = st.session_state.get("active_demo_customer")
+    selected = st.sidebar.selectbox(
+        "Demo customer", list(customers), format_func=customers.__getitem__, key="demo_customer_picker",
+        index=list(customers).index(previous) if previous in customers else 0,
+    )
+    st.session_state["active_demo_customer"] = selected
+    return SessionIdentity(selected)
+
+
+def render(section, service, actor):
+    codes = st.session_state.setdefault("conversation_codes", {})
+    code = codes.get(actor.customer_id)
+    with st.sidebar.expander("Conversation", expanded=not code):
+        with st.form("resume", clear_on_submit=True):
+            supplied = st.text_input("Private resume code", type="password", max_chars=43)
+            if st.form_submit_button("Resume conversation"):
+                try:
+                    service.validate(actor, supplied.strip())
+                except SessionDenied:
+                    st.error("Conversation unavailable for this demo customer.")
+                else:
+                    codes[actor.customer_id] = supplied.strip()
+                    st.rerun()
+        if not code and st.button("Start conversation"):
+            codes[actor.customer_id] = service.start(actor)
+            st.rerun()
+        if code:
+            with st.popover("Show private resume code"):
+                st.caption("Save this code to resume after a browser or server restart. Keep it private.")
+                st.code(code)
+            if st.button("Reset conversation"):
+                try:
+                    codes[actor.customer_id] = service.reset(actor, code)
+                except SessionDenied:
+                    codes.pop(actor.customer_id, None)
+                st.rerun()
+    if not code:
+        st.info("Start or resume a conversation from the sidebar.")
+        return
+
+    try:
+        state, pending = service.snapshot(actor, code)
+        if section == "Customer Support Chat":
+            chat(service, actor, code, state, pending)
+        elif section == "Agent Workflow Inspector":
+            inspector(state, pending)
+        else:
+            events = service.events(actor, code)
+            if not events:
+                st.info("No workflow events have been recorded for this conversation.")
+            for event in events:
+                with st.expander(f"{event['recorded_at']} UTC · {event['intent']} · {event['status']}"):
+                    st.json(event)
+    except SessionDenied:
+        codes.pop(actor.customer_id, None)
+        st.warning("Conversation unavailable. Start a new conversation from the sidebar.")
+
+
+def chat(service, actor, code, state, pending):
+    st.caption("Deterministic order support. Try “List my orders” or “Status of R-1001”.")
+    for message in state.get("messages", []):
+        with st.chat_message(message["role"]):
+            st.text(message["content"])
+    if pending:
+        st.warning("The previous turn was interrupted. Reset the conversation to continue.")
+        return
+    if message := st.chat_input("Ask about your synthetic orders", max_chars=MAX_MESSAGE):
+        try:
+            with st.status("Running order workflow…") as progress:
+                service.submit(actor, code, message, on_stage=lambda node: progress.update(
+                    label=f"Workflow stage · {node}"
+                ))
+        except InterruptedTurn:
+            st.warning("The previous turn was interrupted. Reset the conversation to continue.")
+        else:
+            st.rerun()
+
+
+def redact(value):
+    """Keep operational details while hiding IDs and catalogue labels in the trace."""
+    if isinstance(value, dict):
+        return {key: "[redacted]" if key in {"id", "order_id", "sku", "product"} else redact(item)
+                for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    return value
+
+
+def inspector(state, pending):
+    if not state:
+        st.info("Submit an order request in Customer Support Chat to see its trace.")
+        return
+    cols = st.columns(3)
+    cols[0].metric("Latest stage", state.get("stage", "queued"))
+    cols[1].metric("Execution", "interrupted" if pending else state.get("status", "queued"))
+    latency = state.get("latency_ms")
+    cols[2].metric("Node latency", f"{latency:.3f} ms" if latency is not None else "Pending")
+    st.text(" → ".join(state.get("executed_nodes", [])))
+    st.subheader("Conditional routing")
+    for edge in state.get("routes", []):
+        st.text(f"{edge['from']} → {edge['to']}")
+    st.subheader("Tool input and output")
+    st.json({"input": redact(state.get("tool_request", {})), "output": redact(state.get("tool_result", {}))})
+    for error in state.get("errors", []):
+        st.warning(error.replace("_", " "))
+    st.subheader("Final response")
+    st.text(state.get("final_response", ""))

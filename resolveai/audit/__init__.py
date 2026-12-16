@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Redacted workflow events in local SQLite."""

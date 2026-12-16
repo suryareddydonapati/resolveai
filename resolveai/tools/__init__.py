@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Read-only tools scoped to synthetic customer identity."""

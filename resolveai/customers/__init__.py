@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Synthetic customer lookup and identity validation."""

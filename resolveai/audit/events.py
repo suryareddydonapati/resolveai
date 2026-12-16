@@ -1,0 +1,25 @@
+import json
+import sqlite3
+
+
+def record(db: sqlite3.Connection, state: dict):
+    payload = {
+        "turn": state["turn_id"],
+        "status": state["status"],
+        "intent": state["intent"],
+        "nodes": state["executed_nodes"],
+        "routes": state["routes"],
+        "errors": state["errors"],
+        "latency_ms": state["latency_ms"],
+    }
+    with db:
+        db.execute(
+            "INSERT OR IGNORE INTO workflow_events(turn, thread, event) VALUES (?, ?, ?)",
+            (state["turn_id"], state["thread_id"], json.dumps(payload)),
+        )
+
+
+def for_thread(db: sqlite3.Connection, thread: str):
+    return [{"recorded_at": timestamp, **json.loads(event)} for timestamp, event in db.execute("""
+        SELECT recorded_at, event FROM workflow_events WHERE thread = ? ORDER BY id DESC LIMIT 100
+    """, (thread,))]

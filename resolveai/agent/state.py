@@ -1,0 +1,39 @@
+import operator
+from dataclasses import dataclass
+from typing import Annotated, Literal, NotRequired, TypedDict
+
+Intent = Literal["list", "status", "items", "total", "delivery", "details", "unsupported"]
+Status = Literal["running", "completed", "clarification", "unsupported", "unavailable", "error"]
+
+
+class Message(TypedDict):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class AgentState(TypedDict):
+    conversation_id: str
+    thread_id: str
+    turn_id: str
+    messages: Annotated[list[Message], operator.add]
+    customer_id: NotRequired[str | None]
+    intent: NotRequired[Intent]
+    pending_intent: NotRequired[Intent | None]
+    last_order: NotRequired[str | None]
+    order_ids: NotRequired[list[str]]
+    tool_request: NotRequired[dict]
+    tool_result: NotRequired[dict]
+    errors: NotRequired[list[str]]
+    status: NotRequired[Status]
+    final_response: NotRequired[str]
+    stage: NotRequired[str]
+    executed_nodes: NotRequired[list[str]]
+    routes: NotRequired[list[dict[str, str]]]
+    started_ns: NotRequired[int]
+    latency_ms: NotRequired[float]
+
+
+@dataclass(frozen=True)
+class SessionIdentity:
+    """Identity supplied by the application, independent of conversation text."""
+    customer_id: str

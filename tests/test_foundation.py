@@ -79,7 +79,7 @@ def test_refuse_invalid_store(db, query):
 def test_api(tmp_path):
     path = tmp_path / "absent.db"
     with TestClient(create_app(path)) as client:
-        assert client.get("/health").json() == {"status": "ok", "version": "0.1.0"}
+        assert client.get("/health").json() == {"status": "ok", "version": "0.2.0"}
         assert client.get("/ready").status_code == 503
         assert not path.exists()
         initialize(path)
@@ -116,20 +116,33 @@ def test_langgraph(monkeypatch):
 
 def test_streamlit(db, monkeypatch):
     from streamlit.testing.v1 import AppTest
+    from resolveai.agent import session
     from resolveai.db import store
-    from resolveai.orders import queries
 
+    original_init = session.Conversations.__init__
+    monkeypatch.setattr(session.Conversations, "__init__", lambda self: original_init(self, db))
     monkeypatch.setattr(store, "inventory", lambda: inventory(db))
-    monkeypatch.setattr(queries, "list_orders", lambda: list_orders(db))
-    monkeypatch.setattr(queries, "items", lambda selected: items(selected, db))
+    monkeypatch.setattr(store, "reader", lambda path=db: reader(path))
     ui = AppTest.from_file("../resolveai/frontend/app.py", default_timeout=20).run()
     assert not ui.exception and ui.metric[1].value == "6"
     assert len(ui.radio[0].options) == 10
     ui.radio[0].set_value("Order Management").run()
-    ui.selectbox[0].select("processing").run()
-    ui.selectbox[1].select("R-1005").run()
+    assert ui.selectbox(key="inspect_order").options == ["R-1004", "R-1001"]
+    ui.selectbox(key="demo_customer_picker").select("C04").run()
+    ui.selectbox(key="order_status_filter").select("processing").run()
+    assert ui.selectbox(key="inspect_order").options == ["R-1005"]
     assert not ui.exception and ui.metric[0].value == "₹2,497.00"
     ui.radio[0].set_value("Help Center").run()
     assert not ui.exception and ui.code
-    ui.radio[0].set_value("Customer Support Chat").run()
+    ui.radio[0].set_value("Knowledge Base").run()
     assert not ui.exception and "Planned" in ui.info[0].value
+    ui.radio[0].set_value("Customer Support Chat").run()
+    next(button for button in ui.button if button.label == "Start conversation").click().run()
+    ui.chat_input[0].set_value("Status R-1005").run()
+    assert not ui.exception and ui.chat_message[1].text[0].value == "R-1005 is processing."
+    ui.radio[0].set_value("Agent Workflow Inspector").run()
+    assert not ui.exception and "lookup" in ui.text[0].value and "[redacted]" in ui.json[0].value
+    ui.radio[0].set_value("Audit Logs").run()
+    assert not ui.exception and '"status": "completed"' in ui.json[0].value
+    ui.selectbox(key="demo_customer_picker").select("C01").run()
+    assert not ui.exception and not ui.json

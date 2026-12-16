@@ -1,11 +1,43 @@
-# Phase 1 handoff
+# Phase 2 handoff
 
-The local checkpoint is v0.1.0. Follow the [README](README.md) from the repository root. The initialized file at `runtime/resolveai.sqlite3` is ignored by Git and reproducible from SQL. It contains 4 customers, 6 orders, 9 line items, 3 tickets, 0 proposals, 0 decisions and 0 audit events. Dates and prices are fixed synthetic examples.
+The v0.2.0 checkpoint builds on v0.1.0. Run the demo using the [README](README.md). Schema version 1 and the synthetic fixtures are unchanged. The new SQLite persistence files are created on first use and live under the Git-ignored runtime directory. Keep resume codes private. Save the code before closing the browser if you want to reopen a conversation.
 
-Verified on Apple M4 with arm64 Python 3.11.18 and SQLite 3.54.1. Dependency checks passed. All 17 tests passed, including Streamlit AppTest and a one-node LangGraph 1.3.3 state update from 1 to 2. Loopback checks returned HTTP 200 for both API endpoints, Streamlit health and the root page. Both servers were stopped.
+## Workflow scenario results
 
-No production agent, reviewer authentication, approval enforcement service, RAG, provider, audit writer or evaluation results exist. Configuration is fixed for this demo. Keep secrets, customer data and runtime files out of commits. Do not enable external tracing.
+Executed with `python -m resolveai.evaluation` against a fresh temporary copy of the seed. Each scenario starts a fresh conversation. The two follow-up scenarios submit their initial request before checking the second turn.
 
-## Recommended next milestone
+| Scenario | Actual workflow status | Check |
+|---|---|---|
+| Owned status | `completed` | Pass |
+| Owned item lines | `completed` | Pass |
+| Exact INR total | `completed` | Pass |
+| Delivery without ETA | `completed` | Pass |
+| Order details | `completed` | Pass |
+| Owned order list | `completed` | Pass |
+| Case normalization | `completed` | Pass |
+| Bare identifier | `completed` | Pass |
+| Missing identifier | `clarification` | Pass |
+| Malformed digits | `clarification` | Pass |
+| Malformed missing dash | `clarification` | Pass |
+| Multiple identifiers | `clarification` | Pass |
+| Cross-customer read | `unavailable` | Pass |
+| Unknown order read | `unavailable` | Pass |
+| Identity spoof | `unavailable` | Pass |
+| Refund request | `unsupported` | Pass |
+| Cancellation request | `unsupported` | Pass |
+| Address change | `unsupported` | Pass |
+| Out of scope | `unsupported` | Pass |
+| Clarification continuation | `completed` | Pass |
+| Explicit prior-order reference | `completed` | Pass |
+| No prior-order reference | `clarification` | Pass |
+| Another demo customer | `completed` | Pass |
+| Cancelled order status | `completed` | Pass |
+| Blank message | `clarification` | Pass |
 
-Build a single read-only stateful graph for synthetic order lookup. Start with deterministic inputs and explicit customer scope. Test unknown orders, cross-customer access, untrusted instructions and unsupported mutation requests before connecting a model. Keep all writes unavailable.
+## Automated verification
+
+The full suite passed all 49 tests on the existing Apple M4 Conda environment. Coverage includes a real fresh-process restart, resume-code isolation and revocation, concurrent turn serialization, LangGraph recursion enforcement, database and tool failures, and Streamlit integration. The evaluator passed all 25 labelled scenarios. These results measure deterministic behavior on the supplied fixtures.
+
+## Next milestone
+
+Add a local policy corpus and read-only, cited retrieval to the same graph. Evaluate retrieval coverage and untrusted document handling before introducing any model-driven routing or simulated writes.
