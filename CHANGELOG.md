@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.0 · 2026-12-17
+
+- Added customer-scoped proposals for simulated cancellation and refund actions.
+- Added explicit reviewer approval or rejection and a separate simulated execution step.
+- Added duplicate-action prevention, retry keys, state rechecks, and an append-only local event history.
+- Enabled Human Approval Center for the synthetic demonstration.
+
 ## v0.4.0 · 2026-12-17
 
 - Added an experimental, offline Qwen tool planner with deterministic fallback.

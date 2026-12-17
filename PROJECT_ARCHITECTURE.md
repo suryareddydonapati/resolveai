@@ -1,4 +1,10 @@
-# ResolveAI v0.4 architecture
+# ResolveAI v0.5 architecture
+
+## Simulated approval boundary
+
+`resolveai/approvals/service.py` implements explicit proposal, human decision, and simulated execution steps in the existing runtime session database. The business database remains read-only to the application. A customer proposal requires the trusted synthetic identity and a valid conversation resume code. A separate random reviewer credential is provisioned once with `python -m resolveai.approvals` and stored only as a SHA-256 digest. The reviewer can approve or reject a pending proposal. The approved action requires a second explicit reviewer operation to produce one ledger entry.
+
+Input schemas allow cancellation and refund proposals only. Cancellation requires a processing order. Refund proposals require delivery within the fictional 30-day window. The executor rechecks ownership and order status, and rechecks the refund window. A unique active-action index blocks duplicate proposals for the same customer, order, and action. A unique request key makes retries idempotent. Status transitions and ledger insertion occur in one SQLite transaction under the existing runtime file lock. Approval events record proposal, decision, and simulated execution. This is a local demo credential and does not provide production staff authentication. Changes made directly to the separate business database between the final recheck and ledger commit are outside this transaction boundary.
 
 ## Deterministic LangGraph
 
@@ -54,4 +60,4 @@ An index fingerprint covers corpus contents, active keys, model manifest and ind
 - Chroma stores policy data only. Policy queries run locally, with recognized order identifiers removed before embedding. Original synthetic chat text and retrieved candidates may appear in the conversation checkpoint. The inspector only renders passages whose citations passed validation.
 - Checkpoint and audit commits span separate SQLite files. A process failure may leave an interrupted turn, which requires reset. Filesystem access can bypass demo session protections.
 
-The demo ships with extractive policy responses and read-only tools. Production authentication, approval execution and business mutations are outside this checkpoint.
+The demo ships with extractive policy responses, read-only agent tools, and a separate simulated approval ledger. Production authentication and real business mutations are outside this checkpoint.

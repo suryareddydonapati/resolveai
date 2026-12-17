@@ -1,4 +1,12 @@
-# ResolveAI v0.4 handoff
+# ResolveAI v0.5 handoff
+
+V0.5 adds a local human review workflow. Provision one reviewer code with `python -m resolveai.approvals` and keep the printed code privately. The Human Approval Center can create a proposal from an active synthetic customer conversation. A reviewer must explicitly decide, then explicitly execute an approved simulated action. The action ledger is stored in `runtime/workflow-v2/sessions.sqlite3`; no business order or financial record is mutated. The seed's processing order `R-1005` supports the cancellation demo. Refunds are gated by the fictional delivery window.
+
+Focused tests passed 5/5, covering authorization, reviewer credential rejection, duplicate and concurrent execution, stale order state, and the existing Streamlit navigation. The existing V0.4 graph, checkpoint, and policy retrieval paths remain in place. Run the full suite at the v1.0.0 release gate, or earlier if a cross-cutting change requires it.
+
+Next milestone is V0.6 reliability evaluation, customer isolation, untrusted input handling, and fallback behavior. The reviewer credential is a local demo capability. A change to the business database immediately after execution's final read cannot be made atomic with the separate runtime ledger.
+
+## Archived v0.4 handoff
 
 The recovered workspace started clean at `v0.3.0` (`c81ea41`). Recovery verified 58 baseline tests, 25 order scenarios, and 42 policy scenarios. There was no saved V0.4 work. The completed upgrade reopened a checkpoint made by the actual v0.3 code, finished its pending order-total question, read an owned ticket, retained audit history, and denied the same resume code to another customer.
 
