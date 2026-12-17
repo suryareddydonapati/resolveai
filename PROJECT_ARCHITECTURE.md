@@ -1,4 +1,4 @@
-# ResolveAI v0.6 architecture
+# ResolveAI v0.7 architecture
 
 ## Simulated approval boundary
 

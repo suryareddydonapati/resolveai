@@ -1,4 +1,12 @@
-# ResolveAI v0.6 handoff
+# ResolveAI v0.7 handoff
+
+V0.7 connects one complete Streamlit path. Dev Rao can ask whether `R-1005` qualifies for cancellation, read the verified synthetic policy citation, and request human review beside the answer. Human Approval Center shows the proposal and requires separate reviewer approval and simulated execution actions. The customer can then see the request's executed status in chat. The approval form filters to currently eligible orders. The chat has clearer stage feedback and handles revoked conversations and local request errors without showing raw exceptions.
+
+Focused UI and regression verification passed **10/10 tests in 3.73 seconds** with `python -m pytest tests/test_ui_v7.py tests/test_approvals.py tests/test_foundation.py::test_streamlit tests/test_foundation.py::test_api tests/test_agent_v4.py::test_experimental_chat_and_inspector_show_observed_tool_planning tests/test_knowledge.py::test_streamlit_policy_search_chat_and_inspector -q --tb=short`. The new UI tests verify customer scoping and the chat-to-reviewer-to-execution path. The original synthetic order remained processing after simulated execution. No test failures required fixes.
+
+The reviewer code is a local demo capability, and the app still uses a synthetic customer selector. A process interruption during a checkpointed turn may require conversation reset. The simulated ledger and business database remain separate. The next phase is V1.0 release verification and a sanitized local source snapshot and backup.
+
+## Archived v0.6 handoff
 
 V0.6 addressed four observed reliability and isolation gaps. An unexpected local model runtime failure now takes the deterministic route. A later tool failure in a multi-call plan ends the turn with a generic error and clears partial tool results. Malformed policy records fail evidence validation without appearing in the response. Removing a synthetic customer denies subsequent conversation submission, checkpoint history, audit reads, resume validation, and reset for that customer.
 

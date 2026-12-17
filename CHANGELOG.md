@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.0 · 2026-12-17
+
+- Connected a verified order and policy answer to a scoped simulated review request in chat.
+- Displayed customer review status across the chat and approval center.
+- Filtered the approval form to currently eligible synthetic orders and improved reviewer error feedback.
+- Added Streamlit coverage of the customer, reviewer, execution, and status path.
+
 ## v0.6.0 · 2026-12-17
 
 - Added deterministic fallback for unexpected local model failures.

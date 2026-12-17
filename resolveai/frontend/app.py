@@ -66,8 +66,12 @@ def inspect_orders(actor, database):
 
 def help_center():
     st.subheader("Explore the demo")
-    st.write("Use Overview for live counts. In Order Management, choose Dev Rao and select "
-             "R-1005 to check two products and their line totals.")
+    st.write("Choose Dev Rao in Customer Support Chat, start a conversation, and ask "
+             "“Can I cancel R-1005?” The answer shows the synthetic policy citation. "
+             "Request human review beside the answer, then use Human Approval Center "
+             "for a separate reviewer decision and simulated execution.")
+    st.write("Order Management shows the source order and item values. Audit Logs and "
+             "Agent Workflow Inspector show the conversation's recorded work.")
     st.subheader("Local setup")
     st.write("Run from the project root. Initialization preserves an existing valid database.")
     st.code("conda activate resolveai\npython -m resolveai.db\npython -m streamlit run resolveai/frontend/app.py")
@@ -81,7 +85,7 @@ def help_center():
 
 st.set_page_config(page_title="ResolveAI · Local demo", layout="wide")
 st.sidebar.title("ResolveAI")
-st.sidebar.caption("V0.6.0  /  LOCAL DEMO")
+st.sidebar.caption("V0.7.0  /  LOCAL DEMO")
 section = st.sidebar.radio("Workspace", list(SECTIONS),
                            format_func=lambda s: f"{s} · Planned" if SECTIONS[s] else s, key="workspace_section")
 st.caption("SYNTHETIC DATA   /   SIMULATED ACTIONS")

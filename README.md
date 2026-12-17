@@ -1,4 +1,4 @@
-# ResolveAI v0.6.0
+# ResolveAI v0.7.0
 
 ResolveAI is a local synthetic e-commerce support demo. One LangGraph workflow reads customer-scoped orders and support tickets, retrieves cited fictional policies, and composes grounded responses. Deterministic routing is the default. Customer Support Chat has an experimental switch for cached Qwen tool planning.
 
@@ -12,6 +12,8 @@ python -m resolveai.approvals
 ```
 
 In Customer Support Chat, choose a synthetic customer and start a conversation. Open Human Approval Center and request review for an eligible order. Enter the reviewer code in the Human review tab. Approval and execution require separate button presses. The final step writes a simulated ledger entry in the local runtime database. For the seed data, Dev Rao's processing order `R-1005` can be used to demonstrate a cancellation proposal. Existing delivered orders fall outside the synthetic 30-day refund window as of December 2026.
+
+For the full UI path, select Dev Rao, ask `Can I cancel R-1005?`, review the cited policy answer, and select **Request review for R-1005** beside it. Human Approval Center accepts the reviewer code for the decision and separate simulated execution. Return to chat to see the request status. The synthetic order remains in its original state.
 
 ## Launch
 

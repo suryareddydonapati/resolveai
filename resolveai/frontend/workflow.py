@@ -1,8 +1,10 @@
 import streamlit as st
+from uuid import uuid4
 
 from resolveai.agent.graph import MAX_MESSAGE
 from resolveai.agent.session import Conversations, InterruptedTurn, SessionDenied
 from resolveai.agent.state import SessionIdentity
+from resolveai.approvals.service import ActionRequest, Approvals, ReviewDenied
 from resolveai.customers.identity import demo_customers
 from resolveai.frontend.knowledge import show_evidence
 from resolveai.llm.qwen import DEFAULT_PATH, local_planner
@@ -81,11 +83,12 @@ def render(section, service, actor):
 
 
 def chat(service, actor, code, state, pending):
-    st.caption("Read-only order, policy, and ticket support. Try “Status of R-1001” or “Show my support tickets”.")
+    st.caption("Ask about an order or a synthetic policy. Review requests need a separate human decision.")
     for message in state.get("messages", []):
         with st.chat_message(message["role"]):
             st.text(message["content"])
     show_evidence(state)
+    review_requests(service, actor, code, state)
     if state.get("executed_nodes"):
         with st.expander("Latest workflow path"):
             show_path(state)
@@ -97,12 +100,52 @@ def chat(service, actor, code, state, pending):
         try:
             with st.status("Running order workflow…") as progress:
                 service.submit(actor, code, message, on_stage=lambda node: progress.update(
-                    label=f"Workflow stage · {node}"
+                    label=f"Workflow · {node.replace('_', ' ')}"
                 ))
         except InterruptedTurn:
             st.warning("The previous turn was interrupted. Reset the conversation to continue.")
+        except SessionDenied:
+            st.session_state.get("conversation_codes", {}).pop(actor.customer_id, None)
+            st.warning("This conversation is unavailable. Start or resume a conversation from the sidebar.")
+        except (ValueError, OSError):
+            st.error("The request could not be completed. Check the local database and try again.")
         else:
             st.rerun()
+
+
+def review_requests(service, actor, code, state):
+    approvals = Approvals(service)
+    requests = approvals.list_for_customer(actor, code)
+    if requests:
+        with st.expander("My simulated review requests"):
+            for request in requests:
+                st.text(f"{request['order_id']} · {request['action'].replace('_', ' ')} · {request['status']}")
+
+    if state.get("intent") != "order_policy" or state.get("status") != "completed":
+        return
+    if state.get("evidence_status") != "verified" or len(state.get("order_ids", [])) != 1:
+        return
+    topics = state.get("policy_topics", [])
+    action = {"cancellations": "cancel_order", "returns": "refund_order"}.get(
+        topics[0] if len(topics) == 1 else ""
+    )
+    if not action:
+        return
+    order_id = state["order_ids"][0]
+    st.caption("A request sends this synthetic action for human review. It does not execute the action.")
+    if st.button(f"Request review for {order_id}", key=f"request_{state['turn_id']}"):
+        request_key = st.session_state.setdefault(f"review_key_{state['turn_id']}", uuid4().hex)
+        try:
+            proposal_id = approvals.propose(actor, code, ActionRequest(
+                action=action, order_id=order_id, request_key=request_key
+            ))
+        except ReviewDenied as error:
+            st.warning(str(error))
+        except SessionDenied:
+            st.warning("This conversation is unavailable. Start or resume a conversation from the sidebar.")
+        else:
+            st.session_state.pop(f"review_key_{state['turn_id']}", None)
+            st.success(f"Review requested. Proposal {proposal_id}. Open Human Approval Center for the human decision.")
 
 
 def redact(value):

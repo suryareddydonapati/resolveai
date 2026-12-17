@@ -121,6 +121,16 @@ class Approvals:
                     for row in db.execute("""SELECT id,customer,order_id,action,status,order_status
                     FROM simulated_proposals ORDER BY created_at DESC""")]
 
+    def list_for_customer(self, actor: SessionIdentity, conversation_code: str):
+        self.conversations.active_customer(actor)
+        with self.conversations.storage() as db:
+            db.executescript(SCHEMA)
+            self.conversations.binding(db, actor, conversation_code)
+            return [dict(zip(("id", "order_id", "action", "status"), row))
+                    for row in db.execute("""SELECT id,order_id,action,status
+                    FROM simulated_proposals WHERE customer=? ORDER BY created_at DESC""",
+                    (actor.customer_id,))]
+
     def decide(self, proposal_id, secret, decision: Literal["approved", "rejected"]):
         if decision not in ("approved", "rejected"):
             raise ValueError("Invalid decision")
