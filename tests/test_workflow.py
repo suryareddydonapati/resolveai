@@ -142,9 +142,8 @@ def test_missing_database_and_invalid_identity(service):
         service.start(SessionIdentity("missing"))
     with closing(sqlite3.connect(service.database)) as db, db:
         db.execute("DELETE FROM customers WHERE id='C01'")
-    denied = service.submit(MIRA, code, "List my orders")
-    assert denied["errors"] == ["invalid_session_identity"]
-    assert "lookup" not in denied["executed_nodes"]
+    with pytest.raises(SessionDenied):
+        service.submit(MIRA, code, "List my orders")
     service.database.unlink()
     failure = service.submit(MIRA, code, "Status R-1001")
     assert failure["errors"] == ["database_unavailable"]

@@ -1,4 +1,4 @@
-# ResolveAI v0.5.0
+# ResolveAI v0.6.0
 
 ResolveAI is a local synthetic e-commerce support demo. One LangGraph workflow reads customer-scoped orders and support tickets, retrieves cited fictional policies, and composes grounded responses. Deterministic routing is the default. Customer Support Chat has an experimental switch for cached Qwen tool planning.
 

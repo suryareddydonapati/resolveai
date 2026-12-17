@@ -93,19 +93,35 @@ class Conversations:
             return self.new_binding(db, actor)
 
     def reset(self, actor: SessionIdentity, code: str):
+        self.active_customer(actor)
         with self.storage() as db, db:
             self.binding(db, actor, code)
             db.execute("DELETE FROM sessions WHERE code_hash = ?", (self.digest(code),))
             return self.new_binding(db, actor)
 
     def validate(self, actor: SessionIdentity, code: str):
+        self.active_customer(actor)
         with self.storage() as db:
             self.binding(db, actor, code)
+
+    def active_customer(self, actor: SessionIdentity):
+        try:
+            active = exists(actor.customer_id, self.database)
+        except (sqlite3.Error, OSError):
+            active = False
+        if not active:
+            raise SessionDenied("Conversation unavailable")
 
     @contextmanager
     def graph(self, actor, code):
         with self.storage() as db:
             thread, conversation = self.binding(db, actor, code)
+            try:
+                active = exists(actor.customer_id, self.database)
+            except (sqlite3.Error, OSError):
+                active = None
+            if active is False:
+                raise SessionDenied("Conversation unavailable")
             with closing(sqlite3.connect(self.private_file("checkpoints.sqlite3"), check_same_thread=False)) as cp:
                 graph = build_graph(self.database, actor, db, SqliteSaver(cp), self.knowledge, self.planner)
                 config = {"configurable": {"thread_id": thread}, "recursion_limit": RECURSION_LIMIT}
@@ -113,6 +129,7 @@ class Conversations:
                     yield graph, config, conversation
 
     def snapshot(self, actor: SessionIdentity, code: str):
+        self.active_customer(actor)
         with self.graph(actor, code) as (graph, config, _):
             snapshot = graph.get_state(config)
             return snapshot.values, bool(snapshot.next)
@@ -138,6 +155,7 @@ class Conversations:
             return graph.get_state(config).values
 
     def events(self, actor: SessionIdentity, code: str):
+        self.active_customer(actor)
         with self.storage() as db:
             thread, _ = self.binding(db, actor, code)
             return for_thread(db, thread)

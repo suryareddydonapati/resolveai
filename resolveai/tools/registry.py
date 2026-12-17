@@ -183,7 +183,7 @@ def client_policy(knowledge, topic, query):
                   and row["version"] == active[row["key"]].version
                   and row["topic"] == active[row["key"]].topic]
         return dict(outcome=outcome, evidence=evidence, ranked=ranked, retrieval_ms=elapsed, device=device)
-    except (IndexUnavailable, OSError, ValueError):
+    except (IndexUnavailable, OSError, ValueError, KeyError, TypeError):
         return dict(outcome="index_unavailable", evidence=[], ranked=[],
                     retrieval_ms=round((perf_counter_ns() - started) / 1e6, 3), device=None)
 

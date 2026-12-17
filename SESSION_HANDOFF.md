@@ -1,4 +1,12 @@
-# ResolveAI v0.5 handoff
+# ResolveAI v0.6 handoff
+
+V0.6 addressed four observed reliability and isolation gaps. An unexpected local model runtime failure now takes the deterministic route. A later tool failure in a multi-call plan ends the turn with a generic error and clears partial tool results. Malformed policy records fail evidence validation without appearing in the response. Removing a synthetic customer denies subsequent conversation submission, checkpoint history, audit reads, resume validation, and reset for that customer.
+
+Final verification passed **83/83 tests in 5.45 seconds** with `python -m pytest tests/test_reliability_v6.py tests/test_workflow.py tests/test_agent_v4.py tests/test_knowledge.py tests/test_foundation.py tests/test_approvals.py -q --tb=short`. The four new tests exercise those changes. Existing workflow, planner, customer isolation, policy tampering, Streamlit, API, and approval tests passed in the same run. The business database remains read-only in the agent path.
+
+The exception handling covers expected local provider, tool, database, and malformed evidence failures. Process termination during a checkpointed turn can still require conversation reset. The demo identity selector and reviewer credential remain local capabilities rather than production authentication. Continue with V0.7 UI workflow polish after this checkpoint.
+
+## Archived v0.5 handoff
 
 V0.5 adds a local human review workflow. Provision one reviewer code with `python -m resolveai.approvals` and keep the printed code privately. The Human Approval Center can create a proposal from an active synthetic customer conversation. A reviewer must explicitly decide, then explicitly execute an approved simulated action. The action ledger is stored in `runtime/workflow-v2/sessions.sqlite3`; no business order or financial record is mutated. The seed's processing order `R-1005` supports the cancellation demo. Refunds are gated by the fictional delivery window.
 

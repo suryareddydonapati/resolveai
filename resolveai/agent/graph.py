@@ -152,7 +152,7 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
             generation = planner.generate(PROMPT, state["messages"][-1]["content"], EXAMPLES)
             proposal.update(model=generation.model, device=generation.device,
                             input_tokens=generation.input_tokens, output_tokens=generation.output_tokens)
-        except ProviderUnavailable:
+        except (ProviderUnavailable, RuntimeError, ValueError, OSError):
             return route(state, "plan_tools", "deterministic", fallback="model_unavailable",
                          planner={"source": "deterministic", "status": "unavailable",
                                   "latency_ms": round((perf_counter_ns() - start) / 1e6, 3)})
@@ -209,7 +209,7 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
         except Unavailable:
             return route(state, "execute_tool", "compose", status="unavailable", tool_steps=[],
                          errors=["tool_resource_unavailable"])
-        except (sqlite3.Error, OSError, ValidationError, Rejected):
+        except (sqlite3.Error, OSError, ValidationError, Rejected, RuntimeError, TypeError, KeyError):
             return route(state, "execute_tool", "compose", status="error", tool_steps=[], errors=["tool_failed"])
         steps = [*state["tool_steps"], {**call, "result": result}]
         target = "execute_tool" if index + 1 < len(calls) else "compose"
@@ -281,7 +281,7 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
             try:
                 active, _ = knowledge.policies()
                 outcome, evidence = validate_evidence(state["policy_candidates"], state["policy_topics"], active)
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError, TypeError):
                 outcome = "index_unavailable"
         status = "completed" if outcome == "verified" else "unavailable"
         errors = [] if outcome == "verified" else [f"policy_{outcome}"]

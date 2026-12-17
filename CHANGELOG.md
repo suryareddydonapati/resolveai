@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.0 · 2026-12-17
+
+- Added deterministic fallback for unexpected local model failures.
+- Ended failed multi-tool turns safely without retaining partial tool results.
+- Rejected malformed retrieved policy records without citing their contents.
+- Denied conversation submission, history, audit reads, validation, and reset after customer removal.
+
 ## v0.5.0 · 2026-12-17
 
 - Added customer-scoped proposals for simulated cancellation and refund actions.
