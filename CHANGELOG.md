@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0 · 2026-12-17
+
+- Added an experimental, offline Qwen tool planner with deterministic fallback.
+- Added typed read-only order, policy, eligibility and customer-scoped ticket tools.
+- Added a five-call execution limit, duplicate detection and independent authorization.
+- Exposed observed model metadata, validated tool traces and fallback events in Streamlit.
+- Benchmarked 44 development and held-out scenarios. Kept deterministic routing as the default.
+
 ## v0.3.0 · 2026-12-16
 
 - Added an eight-topic versioned synthetic policy corpus.

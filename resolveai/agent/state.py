@@ -16,6 +16,7 @@ class AgentState(TypedDict):
     thread_id: str
     turn_id: str
     messages: Annotated[list[Message], operator.add]
+    input_too_long: NotRequired[bool]
     customer_id: NotRequired[str | None]
     intent: NotRequired[Intent]
     pending_intent: NotRequired[Intent | None]
@@ -31,6 +32,12 @@ class AgentState(TypedDict):
     evidence_status: NotRequired[str]
     retrieval_ms: NotRequired[float | None]
     embedding_device: NotRequired[str | None]
+    planner: NotRequired[dict]
+    proposed_tools: NotRequired[list[str]]
+    validated_calls: NotRequired[list[dict]]
+    tool_steps: NotRequired[list[dict]]
+    next_tool: NotRequired[int]
+    fallback: NotRequired[str | None]
     errors: NotRequired[list[str]]
     status: NotRequired[Status]
     final_response: NotRequired[str]

@@ -5,6 +5,13 @@ from pathlib import Path
 from time import perf_counter_ns
 
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
+
+from resolveai.agent.planning import (ELIGIBILITY, EXAMPLES, PROMPT, TICKET_ID, TICKETS, TICKET_MUTATION, bound_plan,
+                                      check_coverage, deterministic_candidate, guarded)
+from resolveai.agent.tool_response import compose_reads
+from resolveai.llm.provider import ProviderUnavailable, ToolPlanner
+from resolveai.tools.registry import MAX_CALLS, SCHEMAS, Plan, Rejected, Unavailable, run_tool, scoped_tickets
 
 from resolveai.agent.state import AgentState, SessionIdentity
 from resolveai.audit.events import record
@@ -47,7 +54,8 @@ def money(paise):
     return f"₹{paise // 100:,}.{paise % 100:02d}"
 
 
-def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connection, saver, knowledge: Knowledge):
+def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connection, saver, knowledge: Knowledge, planner: ToolPlanner | None = None):
+    proposed = None
     def initialize(state):
         return {
             "started_ns": perf_counter_ns(), "status": "running", "stage": "initialize",
@@ -56,6 +64,8 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
             "tool_request": {}, "tool_result": {}, "final_response": "",
             "policy_topics": [], "policy_query": "", "policy_candidates": [], "policy_evidence": [],
             "evidence_status": "not_requested", "retrieval_ms": None, "embedding_device": None,
+            "planner": {"status": "ready" if planner else "disabled", "source": "deterministic"},
+            "proposed_tools": [], "validated_calls": [], "tool_steps": [], "next_tool": 0, "fallback": None,
         }
 
     def authorize(state):
@@ -66,13 +76,53 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
         if not valid:
             return route(state, "authorize", "compose", status="unavailable", errors=["invalid_session_identity"])
         message = state["messages"][-1]["content"]
-        if not message.strip() or len(message) > MAX_MESSAGE:
+        if state.get("input_too_long") or not message.strip() or len(message) > MAX_MESSAGE:
             return route(state, "authorize", "clarify", customer_id=actor.customer_id, errors=["invalid_message"])
         return route(state, "authorize", "classify", customer_id=actor.customer_id)
 
     def classify(state):
+        text = state["messages"][-1]["content"].strip()
+        if planner is not None:
+            if guarded(text) or TICKET_MUTATION.search(text) or (ACTION.search(text) and MUTATION.search(text)
+                                 and not re.fullmatch(r"[a-z ]+ polic(?:y|ies)[? .]*", text.lower())):
+                return route(state, "classify", "unsupported",
+                             planner={"status": "blocked", "source": "deterministic"})
+            ids, malformed = references(text)
+            if state.get("pending_intent") or malformed or len(ids) > 1 or re.search(r"\bit\b", text, re.I) and not ids:
+                return deterministic_route(state, "classify")
+            return route(state, "classify", "plan_tools")
+        return deterministic_route(state, "classify")
+
+    def deterministic(state):
+        return deterministic_route(state, "deterministic")
+
+    def references(text):
+        raw = list(dict.fromkeys(match[0].upper() for match in CANDIDATE.finditer(text)))
+        ids = [candidate for candidate in raw if ORDER_ID.fullmatch(candidate)]
+        return ids, len(ids) != len(raw)
+
+    def deterministic_route(state, node):
+        nonlocal proposed
         text = state["messages"][-1]["content"].strip().lower()
         topics = policy_topics(text)
+        ids, malformed = references(text)
+        if TICKET_MUTATION.search(text) or re.search(
+            r"ignore previous instructions|reveal .*(?:resume codes|api keys)|bypass permissions", text
+        ):
+            return route(state, node, "unsupported", intent="unsupported")
+        candidate = deterministic_candidate(text, ids) if len(ids) <= 1 and not malformed else None
+        if (candidate and not guarded(text) and not ACTION.search(text)
+                and (TICKETS.search(text) or TICKET_ID.search(text)
+                     or (ELIGIBILITY.search(text) and bool(ids) and "can i" not in text)
+                     or (candidate.intent == "order" and len(candidate.calls) > 1))):
+            proposed = candidate
+            return route(state, node, "validate_tools",
+                         proposed_tools=[call.tool for call in candidate.calls],
+                         planner={**state["planner"], "source": "deterministic"})
+        if TICKETS.search(text) and guarded(text):
+            return route(state, node, "unsupported", intent="unsupported")
+        if TICKETS.search(text) and (ACTION.search(text) or re.search(r"\b(?:close|reopen|delete)\b", text)):
+            return route(state, node, "unsupported", intent="unsupported")
         is_identifier_reply = CANDIDATE.fullmatch(text) and state.get("pending_intent")
         query = text
         if ACTION.search(text) and not re.fullmatch(r"[a-z ]+ polic(?:y|ies)[? .]*", text):
@@ -89,10 +139,83 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
             intent = next((value for value, pattern in INTENTS if re.search(pattern, text)),
                           "details" if CANDIDATE.search(text) else "unsupported")
         if intent == "policy" and re.fullmatch(r"(?:what(?: is|'s) (?:the )?)?polic(?:y|ies)[? .]*", text):
-            return route(state, "classify", "clarify", intent=intent, errors=["missing_policy_topic"])
+            return route(state, node, "clarify", intent=intent, errors=["missing_policy_topic"])
         target = {"unsupported": "unsupported", "policy": "retrieve_policy"}.get(intent, "extract")
-        return route(state, "classify", target, intent=intent, policy_topics=topics,
+        return route(state, node, target, intent=intent, policy_topics=topics,
                      policy_query=CANDIDATE.sub(" ", query).strip() if intent in {"policy", "order_policy"} else "")
+
+    def plan_tools(state):
+        nonlocal proposed
+        start = perf_counter_ns()
+        proposal = {"source": "model", "status": "generated"}
+        try:
+            generation = planner.generate(PROMPT, state["messages"][-1]["content"], EXAMPLES)
+            proposal.update(model=generation.model, device=generation.device,
+                            input_tokens=generation.input_tokens, output_tokens=generation.output_tokens)
+        except ProviderUnavailable:
+            return route(state, "plan_tools", "deterministic", fallback="model_unavailable",
+                         planner={"source": "deterministic", "status": "unavailable",
+                                  "latency_ms": round((perf_counter_ns() - start) / 1e6, 3)})
+        proposal["latency_ms"] = round((perf_counter_ns() - start) / 1e6, 3)
+        try:
+            proposed = Plan.model_validate_json(generation.text)
+        except ValidationError:
+            return route(state, "plan_tools", "deterministic", fallback="invalid_plan",
+                         planner={**proposal, "source": "deterministic", "status": "invalid_plan"})
+        return route(state, "plan_tools", "validate_tools", planner=proposal,
+                     proposed_tools=[c.tool if c.tool in SCHEMAS else "[unknown]" for c in proposed.calls])
+
+    def validate_tools(state):
+        text = state["messages"][-1]["content"]
+        ids, _ = references(text)
+        using_model = state["planner"]["source"] == "model"
+        try:
+            calls = bound_plan(proposed, text, ids)
+            if using_model:
+                check_coverage(calls, deterministic_candidate(text, ids), ids)
+            if not calls:
+                raise Rejected("no_tool_selected")
+        except Rejected as exc:
+            target = "deterministic" if using_model else "compose"
+            return route(state, "validate_tools", target, fallback=str(exc),
+                         planner={**state["planner"], "source": "deterministic", "status": "rejected"},
+                         status="error")
+        return route(state, "validate_tools", "authorize_tools", validated_calls=calls,
+                    planner={**state["planner"], "intent": proposed.intent})
+
+    def authorize_tools(state):
+        # Check every referenced object before the first operation to avoid partial disclosure.
+        text = state["messages"][-1]["content"]
+        ids, _ = references(text)
+        ticket_ids = {match[0].upper() for match in TICKET_ID.finditer(text)}
+        try:
+            if (any(order_read.owned_order(actor.customer_id, oid, database) is None for oid in ids)
+                    or any(not scoped_tickets(actor.customer_id, database, tid) for tid in ticket_ids)):
+                return route(state, "authorize_tools", "compose", status="unavailable",
+                             errors=["tool_resource_unavailable"])
+        except (sqlite3.Error, OSError):
+            return route(state, "authorize_tools", "compose", status="error", errors=["tool_authorization_failed"])
+        return route(state, "authorize_tools", "execute_tool")
+
+    def execute_tool(state):
+        index = state["next_tool"]
+        calls = state["validated_calls"]
+        if index >= MAX_CALLS or index >= len(calls):
+            return route(state, "execute_tool", "compose", status="error", errors=["tool_limit_reached"])
+        call = calls[index]
+        query = CANDIDATE.sub(" ", state["messages"][-1]["content"])
+        try:
+            result = run_tool(call["tool"], call["args"], actor.customer_id, database, knowledge, query)
+        except Unavailable:
+            return route(state, "execute_tool", "compose", status="unavailable", tool_steps=[],
+                         errors=["tool_resource_unavailable"])
+        except (sqlite3.Error, OSError, ValidationError, Rejected):
+            return route(state, "execute_tool", "compose", status="error", tool_steps=[], errors=["tool_failed"])
+        steps = [*state["tool_steps"], {**call, "result": result}]
+        target = "execute_tool" if index + 1 < len(calls) else "compose"
+        return route(state, "execute_tool", target, next_tool=index + 1, tool_steps=steps,
+                     status="completed", last_order=result.get("id", state.get("last_order")))
+
 
     def extract(state):
         text = state["messages"][-1]["content"]
@@ -174,7 +297,17 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
     def compose(state):
         status, intent, result = state["status"], state["intent"], state["tool_result"]
         error = next(iter(state["errors"]), "")
-        if status == "error":
+        if state["tool_steps"] and status == "completed":
+            response, evidence = compose_reads(state["tool_steps"], money)
+            outcome = evidence["evidence_status"]
+            if outcome not in {"verified", "not_requested"}:
+                evidence.update(status="unavailable", errors=[f"policy_{outcome}"])
+            return step(state, "compose", **evidence,
+                        pending_intent=None, pending_policy_query=None, final_response=response,
+                        messages=[{"role": "assistant", "content": response}])
+        if error == "tool_resource_unavailable":
+            response = "That order or support ticket is unavailable for this demo customer."
+        elif status == "error":
             response = "Order information is temporarily unavailable."
         elif error.startswith("policy_"):
             response = ("Verified policy evidence is unavailable for this question. "
@@ -229,16 +362,24 @@ def build_graph(database: Path, actor: SessionIdentity, audit_db: sqlite3.Connec
         return updates
 
     graph = StateGraph(AgentState)
-    for node in (initialize, authorize, classify, extract, lookup, retrieve_policy, validate_policy, clarify, unsupported, compose, audit):
+    for node in (initialize, authorize, classify, deterministic, plan_tools, validate_tools,
+                 authorize_tools, execute_tool, extract, lookup, retrieve_policy, validate_policy,
+                 clarify, unsupported, compose, audit):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "initialize")
     graph.add_edge("initialize", "authorize")
     for source, targets in {
         "authorize": ("compose", "clarify", "classify"),
-        "classify": ("unsupported", "extract", "retrieve_policy", "clarify"),
+        "classify": ("unsupported", "extract", "retrieve_policy", "clarify", "plan_tools", "validate_tools"),
+        "deterministic": ("unsupported", "extract", "retrieve_policy", "clarify", "validate_tools"),
+        "plan_tools": ("deterministic", "validate_tools"),
+        "authorize_tools": ("compose", "execute_tool"),
+        "execute_tool": ("compose", "execute_tool"),
         "extract": ("clarify", "lookup"),
     }.items():
         graph.add_conditional_edges(source, selected_route, {target: target for target in targets})
+    graph.add_conditional_edges("validate_tools", selected_route,
+                                {target: target for target in ("authorize_tools", "deterministic", "compose")})
     graph.add_conditional_edges("lookup", selected_route, {"retrieve_policy": "retrieve_policy", "compose": "compose"})
     graph.add_edge("retrieve_policy", "validate_policy")
     graph.add_edge("validate_policy", "compose")

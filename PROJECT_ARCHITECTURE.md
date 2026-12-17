@@ -1,4 +1,4 @@
-# ResolveAI v0.3 architecture
+# ResolveAI v0.4 architecture
 
 ## Deterministic LangGraph
 
@@ -22,9 +22,19 @@ flowchart LR
     compose --> audit --> END
 ```
 
-One StateGraph with typed state and eleven explicit nodes handles order and policy requests. The longest path executes nine nodes. LangGraph applies a recursion limit of 16. A pending intent can carry across an order clarification, and an explicit order reference can reuse the last successful lookup. The application supplies the synthetic session identity independently of chat text. Order and line-item SQL includes the customer predicate, and foreign and nonexistent orders produce the same result. Combined requests run retrieval only after a successful scoped order lookup.
+This is the preserved deterministic order and policy path. LangGraph applies a recursion limit of 16. A pending intent can carry across an order clarification, and an explicit order reference can reuse the last successful lookup. The application supplies the synthetic session identity independently of chat text. Order and line-item SQL includes the customer predicate, and foreign and nonexistent orders produce the same result. Combined requests run retrieval only after a successful scoped order lookup.
 
 The graph uses deterministic topic rules to identify informational requests and distinguish them from action requests. The embedding model ranks policy passages. The composition node quotes verified text and combines it with stored order facts. It leaves eligibility decisions and escalation to human support. Delivery details are limited to the seeded order status.
+
+## Optional local planning and typed execution
+
+When enabled, `plan_tools` proposes one structured plan per turn using the provider interface in `resolveai/llm/provider.py`. Qwen uses the pinned local safetensors through Transformers, with a 128-token generation bound, MPS in automatic mode when available, and an automatic CPU retry if Metal inference fails. It sees the credential-redacted current request and fixed examples. Trusted identity, resume codes, tool results, and indexed policy text are outside the prompt.
+
+`validate_tools` uses `bound_plan` in `resolveai/agent/planning.py` to check the allowlist, typed arguments, duplicates, request references and expected coverage. Invalid model proposals route back to the deterministic graph. `authorize_tools` checks every referenced record against the trusted customer before the first call. `execute_tool` runs one typed operation per step and advances the plan cursor. A plan can contain up to five calls, and execution has no re-planning loop. The deterministic route also uses typed execution for support tickets, recognized multi-field order questions, and explicit eligibility checks.
+
+`resolveai/tools/registry.py` owns the Pydantic input and result schemas for order list, order details, status, items, total, policy search, tickets and eligibility. Ticket SQL joins through owned orders. Individual resource handlers also scope to the trusted customer, using read-only SQLite connections. The eligibility tool checks the explicit canonical cancellation exclusion for shipped or delivered orders. Other cases need staff review or additional evidence.
+
+`compose_reads` formats structured results and verified policy evidence. Failed authorization stops without producing tool results or citations about the target. Unknown tools, unexpected arguments and duplicate operations never reach the executor. A deterministic transition log records what happened. Raw model output is omitted from checkpoints, UI, and audit output. Audit events record the routing source, fallback codes and executed tool names.
 
 ## Policy corpus and index
 
@@ -44,4 +54,4 @@ An index fingerprint covers corpus contents, active keys, model manifest and ind
 - Chroma stores policy data only. Policy queries run locally, with recognized order identifiers removed before embedding. Original synthetic chat text and retrieved candidates may appear in the conversation checkpoint. The inspector only renders passages whose citations passed validation.
 - Checkpoint and audit commits span separate SQLite files. A process failure may leave an interrupted turn, which requires reset. Filesystem access can bypass demo session protections.
 
-The demo ships with extractive policy responses and read-only tools. Production authentication, LLM-based decisions, approval execution and business mutations are outside this checkpoint.
+The demo ships with extractive policy responses and read-only tools. Production authentication, approval execution and business mutations are outside this checkpoint.

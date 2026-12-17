@@ -18,6 +18,8 @@ from resolveai.audit.events import for_thread
 from resolveai.config import settings
 from resolveai.customers.identity import exists
 from resolveai.knowledge.index import Knowledge
+from resolveai.llm.provider import ToolPlanner
+from resolveai.llm.redaction import redact_input
 
 
 class SessionDenied(ValueError):
@@ -30,8 +32,9 @@ class InterruptedTurn(RuntimeError):
 
 class Conversations:
     def __init__(self, database: Path = settings.database, runtime: Path | None = None,
-                 knowledge: Knowledge | None = None):
+                 knowledge: Knowledge | None = None, planner: ToolPlanner | None = None):
         self.database = database
+        self.planner = planner
         self.knowledge = knowledge if knowledge is not None else Knowledge()
         self.runtime = runtime if runtime is not None else database.parent / "workflow-v2"
 
@@ -104,7 +107,7 @@ class Conversations:
         with self.storage() as db:
             thread, conversation = self.binding(db, actor, code)
             with closing(sqlite3.connect(self.private_file("checkpoints.sqlite3"), check_same_thread=False)) as cp:
-                graph = build_graph(self.database, actor, db, SqliteSaver(cp), self.knowledge)
+                graph = build_graph(self.database, actor, db, SqliteSaver(cp), self.knowledge, self.planner)
                 config = {"configurable": {"thread_id": thread}, "recursion_limit": RECURSION_LIMIT}
                 with tracing_context(enabled=False):
                     yield graph, config, conversation
@@ -119,10 +122,13 @@ class Conversations:
         with self.graph(actor, code) as (graph, config, conversation):
             if graph.get_state(config).next:
                 raise InterruptedTurn("Reset the conversation after an interrupted turn.")
+            safe_message = (redact_input(message, code) if len(message) <= MAX_MESSAGE
+                            else "[Message exceeded the supported length]")
             request = {
                 "thread_id": config["configurable"]["thread_id"],
                 "conversation_id": conversation, "turn_id": uuid4().hex,
-                "messages": [{"role": "user", "content": message[:MAX_MESSAGE + 1]}],
+                "input_too_long": len(message) > MAX_MESSAGE,
+                "messages": [{"role": "user", "content": safe_message}],
             }
             if on_stage is None:
                 return graph.invoke(request, config, durability="sync")

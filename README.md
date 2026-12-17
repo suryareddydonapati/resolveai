@@ -1,10 +1,10 @@
-# ResolveAI v0.3.0
+# ResolveAI v0.4.0
 
-ResolveAI is a local synthetic e-commerce support demo. One deterministic LangGraph workflow reads customer-scoped orders, retrieves policy passages with local MiniLM embeddings, validates citations, and composes extractive answers.
+ResolveAI is a local synthetic e-commerce support demo. One LangGraph workflow reads customer-scoped orders and support tickets, retrieves cited fictional policies, and composes grounded responses. Deterministic routing is the default. Customer Support Chat has an experimental switch for cached Qwen tool planning.
 
 ## Launch
 
-Use the existing Conda environment or create it from `environment.yml`. Existing v0.2 environments can run `conda env update -f environment.yml` once to add the retrieval dependencies.
+Use the existing Conda environment or create it from `environment.yml`. Existing environments missing pinned dependencies can run `conda env update -f environment.yml` once to bring them up to date.
 
 ```sh
 conda activate resolveai
@@ -27,6 +27,16 @@ Open [Streamlit on loopback](http://127.0.0.1:8501). In Customer Support Chat, c
 
 Use the sidebar’s private resume code to reopen a conversation with the same demo customer after a restart. Reset opens a fresh conversation and revokes its old code. Runtime files stay in the ignored runtime directory.
 
+### Optional local planner
+
+The current checkout uses a verified cached copy of Qwen2.5-0.5B-Instruct. To reuse the same cache on a fresh checkout, run the import command before enabling the sidebar switch.
+
+```sh
+python -m resolveai.llm --source "../RAG INSPECTOR/models/Qwen2.5-0.5B-Instruct"
+```
+
+Chat and the inspector display actual model, device, token counts, tool plans, validation results, and fallbacks when available. Try `Status and total for R-1004`, `Show ticket T03`, or `Does R-1004 qualify for cancellation?` as Mira Sen. The eligibility check quotes the governing rule and directs incomplete cases to staff. Business data is read-only.
+
 The separate health API can run in another activated terminal.
 
 ```sh
@@ -42,6 +52,8 @@ python -m pip check
 python -m pytest -q
 python -m resolveai.evaluation
 python -m resolveai.evaluation.policies --device cpu --top-k 3
+python -m resolveai.evaluation.model_probe --device mps
+python -m resolveai.evaluation.agent --device mps
 ```
 
 See the [architecture](PROJECT_ARCHITECTURE.md), [scenario results and handoff](SESSION_HANDOFF.md), and [changelog](CHANGELOG.md).

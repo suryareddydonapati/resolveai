@@ -12,6 +12,10 @@ def record(db: sqlite3.Connection, state: dict):
         "errors": state["errors"],
         "latency_ms": state["latency_ms"],
         "evidence_status": state.get("evidence_status", "not_requested"),
+        "routing_source": state.get("planner", {}).get("source", "deterministic"),
+        "planner_status": state.get("planner", {}).get("status"),
+        "fallback": state.get("fallback"),
+        "executed_tools": [step["tool"] for step in state.get("tool_steps", [])],
         "retrieval_ms": state.get("retrieval_ms"),
         "citations": [f"{item['id']}@{item['version']}" for item in state.get("policy_evidence", [])],
     }

@@ -1,1 +1,1 @@
-"""Reserved for future implementation."""
+"""Provider-independent local tool planning."""

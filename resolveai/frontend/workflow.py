@@ -5,6 +5,7 @@ from resolveai.agent.session import Conversations, InterruptedTurn, SessionDenie
 from resolveai.agent.state import SessionIdentity
 from resolveai.customers.identity import demo_customers
 from resolveai.frontend.knowledge import show_evidence
+from resolveai.llm.qwen import DEFAULT_PATH, local_planner
 
 
 def choose_identity(service: Conversations):
@@ -23,6 +24,14 @@ def choose_identity(service: Conversations):
 
 
 def render(section, service, actor):
+    if section == "Customer Support Chat":
+        experimental = st.sidebar.toggle("Experimental local Qwen planner", key="use_local_qwen")
+        if experimental:
+            service.planner = local_planner()
+            status = "Local model files found" if DEFAULT_PATH.is_dir() else "Local model files missing"
+            st.sidebar.caption(f"{status}. Read-only plans are validated before execution.")
+        else:
+            st.sidebar.caption("Deterministic routing")
     codes = st.session_state.setdefault("conversation_codes", {})
     code = codes.get(actor.customer_id)
     with st.sidebar.expander("Conversation", expanded=not code):
@@ -72,7 +81,7 @@ def render(section, service, actor):
 
 
 def chat(service, actor, code, state, pending):
-    st.caption("Deterministic order and policy support. Try “Status of R-1001” or “What is the warranty policy?”")
+    st.caption("Read-only order, policy, and ticket support. Try “Status of R-1001” or “Show my support tickets”.")
     for message in state.get("messages", []):
         with st.chat_message(message["role"]):
             st.text(message["content"])
@@ -80,6 +89,7 @@ def chat(service, actor, code, state, pending):
     if state.get("executed_nodes"):
         with st.expander("Latest workflow path"):
             show_path(state)
+            show_planning(state)
     if pending:
         st.warning("The previous turn was interrupted. Reset the conversation to continue.")
         return
@@ -98,7 +108,7 @@ def chat(service, actor, code, state, pending):
 def redact(value):
     """Keep operational details while hiding IDs and catalogue labels in the trace."""
     if isinstance(value, dict):
-        return {key: "[redacted]" if key in {"id", "order_id", "sku", "product"} else redact(item)
+        return {key: "[redacted]" if key in {"id", "order_id", "ticket_id", "sku", "product", "subject"} else redact(item)
                 for key, item in value.items()}
     if isinstance(value, list):
         return [redact(item) for item in value]
@@ -115,6 +125,7 @@ def inspector(state, pending):
     latency = state.get("latency_ms")
     cols[2].metric("Node latency", f"{latency:.3f} ms" if latency is not None else "Pending")
     show_path(state)
+    show_planning(state)
     st.subheader("Tool input and output")
     st.json({"input": redact(state.get("tool_request", {})), "output": redact(state.get("tool_result", {}))})
     for error in state.get("errors", []):
@@ -128,3 +139,20 @@ def show_path(state):
     st.text(" → ".join(state.get("executed_nodes", [])))
     for edge in state.get("routes", []):
         st.text(f"{edge['from']} → {edge['to']}")
+
+
+def show_planning(state):
+    planner = state.get("planner")
+    if not planner:
+        return
+    st.caption(f"Routing source {planner.get('source')} · Planner {planner.get('status')}")
+    if planner.get("model"):
+        st.text(f"{planner['model']} · {planner['device'].upper()} · {planner['latency_ms']:.1f} ms")
+        if planner.get("input_tokens") is not None:
+            st.text(f"Prompt tokens {planner['input_tokens']} · Generated tokens {planner['output_tokens']}")
+    if state.get("fallback"):
+        st.info(f"Deterministic fallback · {state['fallback'].replace('_', ' ')}")
+    if state.get("proposed_tools") or state.get("validated_calls"):
+        st.json({"selected": state.get("proposed_tools", []),
+                 "validated": redact(state.get("validated_calls", [])),
+                 "results": redact(state.get("tool_steps", []))})

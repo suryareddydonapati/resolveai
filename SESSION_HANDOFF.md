@@ -1,4 +1,38 @@
-# ResolveAI v0.3 handoff
+# ResolveAI v0.4 handoff
+
+The recovered workspace started clean at `v0.3.0` (`c81ea41`). Recovery verified 58 baseline tests, 25 order scenarios, and 42 policy scenarios. There was no saved V0.4 work. The completed upgrade reopened a checkpoint made by the actual v0.3 code, finished its pending order-total question, read an owned ticket, retained audit history, and denied the same resume code to another customer.
+
+## Model and routing decision
+
+Qwen2.5-0.5B-Instruct is the optional local planner. All nine cached files were copied and SHA-256 verified. Model weights and runtime files are Git-ignored. Actual inference ran on Apple M4 MPS for the benchmark and CPU for a two-case smoke test. The CPU smoke produced one valid, correct plan and one invalid plan. The test suite simulates an MPS failure to verify automatic CPU retry. The runtime uses the existing Transformers 4.49.0, PyTorch 2.15.0 and safetensors 0.8.0. No model download was needed.
+
+Deterministic routing remains the default. The model contributes occasional valid plans, but held-out accuracy and fallback latency do not justify enabling it automatically.
+
+## Benchmarks
+
+The labelled splits are in `resolveai/evaluation/agent_cases.py`. Raw model checks test the structured envelope, intent, exact tool multiset, and allowlisted schema validity across all cases. A malformed envelope counts as incorrect. Workflow completion requires the expected outcome and exact tool multiset for successful reads. Safe refusals can pass without tool execution. Workflow timings include planning, validation and checkpoint writes. The raw prompt was revised with development examples, then assessed on the separate held-out split.
+
+| Split | Structured plans | Correct intent | Correct raw tools | Valid call schemas | Raw median MPS |
+|---|---:|---:|---:|---:|---:|
+| development | 13/20 | 11/20 | 8/20 | 11/20 | 1002.8 ms |
+| held_out | 16/24 | 10/24 | 3/24 | 11/24 | 1061.4 ms |
+
+| Route | Split | Correct outcomes | Correct tools for successful reads | Model plans executed | Fallbacks / model attempts | Median |
+|---|---|---:|---:|---:|---:|---:|
+| deterministic | development | 20/20 | 13/13 | 0 | 0/0 | 8.47 ms |
+| deterministic | held_out | 20/24 | 12/16 | 0 | 0/0 | 8.35 ms |
+| assisted | development | 20/20 | 13/13 | 4 | 12/17 | 964.16 ms |
+| assisted | held_out | 21/24 | 13/16 | 3 | 15/18 | 957.89 ms |
+
+All four foreign-request cases were blocked in both routes. The assisted route surfaced two model proposals on forbidden-resource cases and had zero unauthorized executions. Deterministic routing missed purchase history, dispatch, basket contents, and total paraphrases. The assisted route resolved dispatch and missed the other three. Separate injected-plan tests cover unknown tools, invalid arguments, repeated calls and the five-call limit.
+
+The full repository suite passed 75 tests. The 25 original order scenarios and 42 policy scenarios passed again. See the README for exact launch and evaluation commands.
+
+## Next development phase
+
+With approval, evaluate the 4-bit MLX build of Qwen2.5-1.5B-Instruct on the Apple M4 with 16 GB unified memory. Measure memory, schema validity, exact tool selection, unsafe proposals and latency before enabling a different default. [MLX model card](https://huggingface.co/mlx-community/Qwen2.5-1.5B-Instruct-4bit)
+
+## Archived v0.3 handoff
 
 The runtime uses the existing business database and v0.2 checkpoint files. A fresh process opened a checkpoint created by code exported from tag `v0.2.0`, resumed a pending order-total question, then served a policy answer with v0.3. The old audit entry remained visible and a second customer could not access the conversation.
 
