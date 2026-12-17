@@ -1,4 +1,14 @@
-# ResolveAI v0.7 handoff
+# ResolveAI v1.0 handoff
+
+The release verification began from a clean `v0.7.0` checkout at `31d21ba`. The complete automated suite passed **85/85 tests in 7.43 seconds** with `python -m pytest -q --tb=short`. `python -m pip check` found no broken requirements. The synthetic database inventory remained 4 customers, 6 orders, 9 line items, and 3 support tickets. The deterministic order evaluation passed **25/25**. The CPU policy evaluation at Top-3 passed **42/42**, with 30/30 valid citations, 100% macro recall, 34.48% macro precision, 0.9828 MRR, and 5.746 ms median and 6.477 ms p95 retrieval latency across 33 timed retrievals. Those figures reflect the eight-passage fictional corpus.
+
+The documented FastAPI launch returned HTTP 200 for `/health` and `/ready`. Streamlit returned HTTP 200 for `/_stcore/health` and `/` on loopback. Both services were stopped after the check. The end-to-end Streamlit test in the full suite followed Dev Rao from a cited cancellation answer through human approval and simulated execution, with the business order unchanged.
+
+The local release artifacts live in the ignored `local_release/v1.0.0/` directory. The source archive includes only committed files. The separate Git bundle preserves history and tags. `manifest.json` holds SHA-256 digests and verification details. Runtime databases, Chroma indexes, model weights, and reviewer credentials are excluded. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the customer path and restore command.
+
+Known limitations include the synthetic identity selector and local reviewer capability, a small fictional policy corpus, weak raw tool-plan accuracy from the optional Qwen 0.5B model, and separate transactions for business data and the simulated action ledger. A crash during a checkpointed turn may require conversation reset. No real financial or customer action is performed.
+
+## Archived v0.7 handoff
 
 V0.7 connects one complete Streamlit path. Dev Rao can ask whether `R-1005` qualifies for cancellation, read the verified synthetic policy citation, and request human review beside the answer. Human Approval Center shows the proposal and requires separate reviewer approval and simulated execution actions. The customer can then see the request's executed status in chat. The approval form filters to currently eligible orders. The chat has clearer stage feedback and handles revoked conversations and local request errors without showing raw exceptions.
 

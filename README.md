@@ -1,4 +1,4 @@
-# ResolveAI v0.7.0
+# ResolveAI v1.0.0
 
 ResolveAI is a local synthetic e-commerce support demo. One LangGraph workflow reads customer-scoped orders and support tickets, retrieves cited fictional policies, and composes grounded responses. Deterministic routing is the default. Customer Support Chat has an experimental switch for cached Qwen tool planning.
 
@@ -70,5 +70,7 @@ python -m resolveai.evaluation.agent --device mps
 ```
 
 See the [architecture](PROJECT_ARCHITECTURE.md), [scenario results and handoff](SESSION_HANDOFF.md), and [changelog](CHANGELOG.md).
+
+The [demo guide](DEMO_GUIDE.md) walks through a complete synthetic cancellation review. A sanitized source archive and a Git recovery bundle for this release are stored locally under `local_release/v1.0.0/`. They omit runtime databases, models, and reviewer credentials. The manifest in that directory records the file hashes and verification results. On a fresh checkout, restore the Conda environment and import the verified local embedding model before building the policy index.
 
 AI-assisted implementation, tests, and documentation by OpenAI Codex from the project owner's specifications.

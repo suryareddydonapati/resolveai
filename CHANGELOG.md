@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0 · 2026-12-17
+
+- Verified the complete test suite, labelled order and policy evaluations, dependency health, and local API and UI launch.
+- Documented the full synthetic customer and reviewer demonstration.
+- Added local sanitized source and Git recovery artifacts with integrity checks.
+
 ## v0.7.0 · 2026-12-17
 
 - Connected a verified order and policy answer to a scoped simulated review request in chat.

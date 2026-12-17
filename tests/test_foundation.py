@@ -79,7 +79,7 @@ def test_refuse_invalid_store(db, query):
 def test_api(tmp_path):
     path = tmp_path / "absent.db"
     with TestClient(create_app(path)) as client:
-        assert client.get("/health").json() == {"status": "ok", "version": "0.7.0"}
+        assert client.get("/health").json() == {"status": "ok", "version": "1.0.0"}
         assert client.get("/ready").status_code == 503
         assert not path.exists()
         initialize(path)

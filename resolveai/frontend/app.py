@@ -85,7 +85,7 @@ def help_center():
 
 st.set_page_config(page_title="ResolveAI · Local demo", layout="wide")
 st.sidebar.title("ResolveAI")
-st.sidebar.caption("V0.7.0  /  LOCAL DEMO")
+st.sidebar.caption("V1.0.0  /  LOCAL DEMO")
 section = st.sidebar.radio("Workspace", list(SECTIONS),
                            format_func=lambda s: f"{s} · Planned" if SECTIONS[s] else s, key="workspace_section")
 st.caption("SYNTHETIC DATA   /   SIMULATED ACTIONS")

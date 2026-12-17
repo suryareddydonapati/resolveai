@@ -1,4 +1,8 @@
-# ResolveAI v0.7 architecture
+# ResolveAI v1.0 architecture
+
+## Local release and recovery
+
+`v1.0.0` packages the committed source with `git archive` and keeps a separate Git bundle for local recovery. The source archive contains the versioned corpus, source code, tests, environment configuration, and documentation. Runtime SQLite files, local model weights, reviewer credentials, and Chroma indexes are ignored by Git and excluded from both artifacts. The recovery bundle retains commits and prior tags. `local_release/v1.0.0/manifest.json` holds SHA-256 hashes and local verification results. Restoring onto a new host requires rebuilding the synthetic database, importing a verified cached model, and rebuilding the policy index.
 
 ## Simulated approval boundary
 
